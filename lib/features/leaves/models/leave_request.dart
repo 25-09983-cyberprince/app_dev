@@ -17,6 +17,7 @@ class LeaveRequest {
     required this.facultyName,
     required this.title,
     required this.dateLabel,
+    required this.rawStatus,
     this.substituteName,
   });
 
@@ -24,12 +25,21 @@ class LeaveRequest {
   final String facultyName;
   final String title;
   final String dateLabel;
+  final String rawStatus; // 'Pending', 'Approved', 'Rejected'
   final String? substituteName;
 
   bool get hasSubstitute => substituteName != null;
-  String get status => hasSubstitute ? 'Covered by $substituteName' : 'Pending Substitute';
+  bool get isPending => rawStatus == 'Pending';
+  bool get isApproved => rawStatus == 'Approved';
+  bool get isRejected => rawStatus == 'Rejected';
 
-  /// Backend dates arrive as "YYYY-MM-DD".
+  String get statusLabel {
+    if (isApproved) {
+      return hasSubstitute ? 'Approved (Covered by $substituteName)' : 'Approved (Pending Sub)';
+    }
+    return rawStatus;
+  }
+
   factory LeaveRequest.fromJson(Map<String, dynamic> json) {
     final start = DateTime.parse(json['start_date'] as String);
     final end = DateTime.parse(json['end_date'] as String);
@@ -37,6 +47,7 @@ class LeaveRequest {
       id: json['id'].toString(),
       facultyName: json['faculty_name'] as String,
       title: json['title'] as String,
+      rawStatus: json['status'] as String? ?? 'Pending',
       dateLabel: start == end
           ? '${formatDate(start)} (Full Day)'
           : '${formatDate(start)} – ${formatDate(end)}',

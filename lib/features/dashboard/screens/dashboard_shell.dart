@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/error_view.dart';
+import '../../activities/controllers/activity_controller.dart';
+import '../../activities/screens/activity_screen.dart';
 import '../../assistant/screens/assistant_screen.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../auth/models/app_user.dart';
@@ -56,11 +58,13 @@ class _DashboardShellState extends State<DashboardShell> {
   void _reload() {
     context.read<ScheduleController>().load();
     context.read<LeaveController>().load();
+    context.read<ActivityController>().load();
   }
 
   void _logout() {
     context.read<ScheduleController>().clear();
     context.read<LeaveController>().clear();
+    context.read<ActivityController>().clear();
     context.read<AuthController>().signOut();
   }
 
@@ -71,6 +75,7 @@ class _DashboardShellState extends State<DashboardShell> {
         const _NavItem('Schedules', Icons.calendar_month_rounded, ScheduleScreen(),
             showSearch: true),
         const _NavItem('Leaves', Icons.person_off_rounded, LeaveScreen()),
+        const _NavItem('Activities', Icons.event_rounded, ActivityScreen()),
         const _NavItem('Assistant', Icons.smart_toy_rounded, AssistantScreen(),
             needsData: false),
       ];
@@ -81,8 +86,9 @@ class _DashboardShellState extends State<DashboardShell> {
         context.select<AuthController, bool>((a) => a.user?.role == UserRole.admin);
     final schedules = context.watch<ScheduleController>();
     final leaves = context.watch<LeaveController>();
-    final isLoading = schedules.isLoading || leaves.isLoading;
-    final error = schedules.error ?? leaves.error;
+    final activities = context.watch<ActivityController>();
+    final isLoading = schedules.isLoading || leaves.isLoading || activities.isLoading;
+    final error = schedules.error ?? leaves.error ?? activities.error;
 
     final items = _items(isAdmin);
     final index = _index.clamp(0, items.length - 1);

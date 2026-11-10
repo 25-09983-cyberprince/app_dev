@@ -75,17 +75,58 @@ app.get('/schedules', auth, async (req, res) => {
             f.full_name as faculty_name
        from schedules s
        left join faculty f on f.id = s.faculty_id
+      where $1::boolean or s.faculty_id = $2::int or s.faculty_id is null
       order by s.start_at`,
-    [isAdmin]
+    [isAdmin, req.user.sub]
   );
   res.json(rows);
+});
+
+// Admin creates a schedule and assigns teacher(s)
+app.post('/schedules', auth, requireAdmin, async (req, res) => {
+  const { faculty_id, faculty_ids, title, type, start_at, end_at, all_day, status } = req.body || {};
+  if (!title || !type || !start_at || !end_at) {
+    return res.status(400).json({ error: 'Title, type, start_at, and end_at are required.' });
+  }
+
+  let targets = [];
+  if (Array.isArray(faculty_ids) && faculty_ids.length > 0) {
+    targets = faculty_ids.map(id => Number.parseInt(id, 10)).filter(Number.isInteger);
+  } else if (faculty_id !== undefined && faculty_id !== null && faculty_id !== '') {
+    targets = [Number.parseInt(faculty_id, 10)].filter(Number.isInteger);
+  }
+
+  if (targets.length === 0) {
+    const { rows: [sch] } = await pool.query(
+      `insert into schedules (faculty_id, title, type, start_at, end_at, all_day, status)
+       values (null, $1, $2, $3::timestamptz, $4::timestamptz, $5, $6) returning id`,
+      [String(title).trim(), type, start_at, end_at, Boolean(all_day), status || 'Active']
+    );
+    res.json({ ok: true, id: sch.id });
+  } else {
+    const ids = [];
+    for (const fid of targets) {
+      const { rows: [sch] } = await pool.query(
+        `insert into schedules (faculty_id, title, type, start_at, end_at, all_day, status)
+         values ($1, $2, $3, $4::timestamptz, $5::timestamptz, $6, $7) returning id`,
+        [fid, String(title).trim(), type, start_at, end_at, Boolean(all_day), status || 'Active']
+      );
+      ids.push(sch.id);
+
+      await pool.query(
+        `insert into notifications (faculty_id, title, message) values ($1, $2, $3)`,
+        [fid, 'New Schedule Assigned', `You have been assigned to: "${title}" (${start_at}).`]
+      );
+    }
+    res.json({ ok: true, ids });
+  }
 });
 
 // Admins see every leave request; faculty only see their own.
 app.get('/leaves', auth, async (req, res) => {
   const isAdmin = req.user.role === 'admin';
   const { rows } = await pool.query(
-    `select l.id, l.title,
+    `select l.id, l.title, l.status,
             to_char(l.start_date, 'YYYY-MM-DD') as start_date,
             to_char(l.end_date,   'YYYY-MM-DD') as end_date,
             f.full_name   as faculty_name,
@@ -100,6 +141,160 @@ app.get('/leaves', auth, async (req, res) => {
   res.json(rows);
 });
 
+// Faculty apply for leave
+app.post('/leaves', auth, async (req, res) => {
+  const { title, start_date, end_date } = req.body || {};
+  if (!title || !start_date || !end_date) {
+    return res.status(400).json({ error: 'Title, start_date, and end_date are required.' });
+  }
+  const { rows: [leave] } = await pool.query(
+    `insert into leave_requests (faculty_id, title, start_date, end_date, status)
+     values ($1, $2, $3, $4, 'Pending') returning id`,
+    [req.user.sub, String(title).trim(), start_date, end_date]
+  );
+
+  // Notify admins
+  const admins = (await pool.query("select id from faculty where role = 'admin'")).rows;
+  const facultyName = req.user.name;
+  for (const admin of admins) {
+    await pool.query(
+      `insert into notifications (faculty_id, title, message) values ($1, $2, $3)`,
+      [admin.id, 'New Leave Application', `${facultyName} applied for leave: "${title}" (${start_date} to ${end_date}).`]
+    );
+  }
+
+  res.json({ ok: true, id: leave.id });
+});
+
+// Admin approves leave
+app.post('/leaves/:id/approve', auth, requireAdmin, async (req, res) => {
+  const leaveId = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(leaveId)) {
+    return res.status(400).json({ error: 'Invalid leave id.' });
+  }
+  const leave = (await pool.query('select * from leave_requests where id = $1', [leaveId])).rows[0];
+  if (!leave) return res.status(404).json({ error: 'Leave request not found.' });
+
+  await pool.query('update leave_requests set status = $1 where id = $2', ['Approved', leaveId]);
+
+  // Add to schedules as leave
+  await pool.query(
+    `insert into schedules (faculty_id, title, type, start_at, end_at, all_day, status)
+     values ($1, $2, 'leave', $3::timestamptz, $4::timestamptz, true, 'Approved')`,
+    [leave.faculty_id, `Leave: ${leave.title}`, `${leave.start_date}T00:00:00+08:00`, `${leave.end_date}T23:59:59+08:00`]
+  );
+
+  // Notify faculty
+  await pool.query(
+    `insert into notifications (faculty_id, title, message) values ($1, $2, $3)`,
+    [leave.faculty_id, 'Leave Approved', `Your leave request "${leave.title}" (${leave.start_date} to ${leave.end_date}) has been approved.`]
+  );
+
+  res.json({ ok: true });
+});
+
+// Admin rejects leave
+app.post('/leaves/:id/reject', auth, requireAdmin, async (req, res) => {
+  const leaveId = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(leaveId)) {
+    return res.status(400).json({ error: 'Invalid leave id.' });
+  }
+  const leave = (await pool.query('select * from leave_requests where id = $1', [leaveId])).rows[0];
+  if (!leave) return res.status(404).json({ error: 'Leave request not found.' });
+
+  await pool.query('update leave_requests set status = $1 where id = $2', ['Rejected', leaveId]);
+
+  // Notify faculty
+  await pool.query(
+    `insert into notifications (faculty_id, title, message) values ($1, $2, $3)`,
+    [leave.faculty_id, 'Leave Rejected', `Your leave request "${leave.title}" (${leave.start_date} to ${leave.end_date}) has been rejected.`]
+  );
+
+  res.json({ ok: true });
+});
+
+// ---------- Activity Requests (Teacher creates activity, admin approves) ----------
+app.get('/activity-requests', auth, async (req, res) => {
+  const isAdmin = req.user.role === 'admin';
+  const { rows } = await pool.query(
+    `select a.id, a.title, a.status,
+            to_char(a.start_at, 'YYYY-MM-DD HH24:MI') as start_at,
+            to_char(a.end_at,   'YYYY-MM-DD HH24:MI') as end_at,
+            f.full_name as faculty_name
+       from activity_requests a
+       join faculty f on f.id = a.faculty_id
+      where $1::boolean or a.faculty_id = $2::int
+      order by a.start_at desc, a.id desc`,
+    [isAdmin, req.user.sub]
+  );
+  res.json(rows);
+});
+
+app.post('/activity-requests', auth, async (req, res) => {
+  const { title, start_at, end_at } = req.body || {};
+  if (!title || !start_at || !end_at) {
+    return res.status(400).json({ error: 'Title, start_at, and end_at are required.' });
+  }
+  const { rows: [act] } = await pool.query(
+    `insert into activity_requests (faculty_id, title, start_at, end_at, status)
+     values ($1, $2, $3::timestamptz, $4::timestamptz, 'Pending') returning id`,
+    [req.user.sub, String(title).trim(), start_at, end_at]
+  );
+
+  const admins = (await pool.query("select id from faculty where role = 'admin'")).rows;
+  const facultyName = req.user.name;
+  for (const admin of admins) {
+    await pool.query(
+      `insert into notifications (faculty_id, title, message) values ($1, $2, $3)`,
+      [admin.id, 'New Activity Request', `${facultyName} requested activity: "${title}" (${start_at}).`]
+    );
+  }
+
+  res.json({ ok: true, id: act.id });
+});
+
+app.post('/activity-requests/:id/approve', auth, requireAdmin, async (req, res) => {
+  const actId = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(actId)) {
+    return res.status(400).json({ error: 'Invalid activity request id.' });
+  }
+  const act = (await pool.query('select * from activity_requests where id = $1', [actId])).rows[0];
+  if (!act) return res.status(404).json({ error: 'Activity request not found.' });
+
+  await pool.query('update activity_requests set status = $1 where id = $2', ['Approved', actId]);
+
+  await pool.query(
+    `insert into schedules (faculty_id, title, type, start_at, end_at, all_day, status)
+     values ($1, $2, 'activity', $3::timestamptz, $4::timestamptz, false, 'Approved')`,
+    [act.faculty_id, act.title, act.start_at, act.end_at]
+  );
+
+  await pool.query(
+    `insert into notifications (faculty_id, title, message) values ($1, $2, $3)`,
+    [act.faculty_id, 'Activity Approved', `Your activity request "${act.title}" has been approved and added to the schedule.`]
+  );
+
+  res.json({ ok: true });
+});
+
+app.post('/activity-requests/:id/reject', auth, requireAdmin, async (req, res) => {
+  const actId = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(actId)) {
+    return res.status(400).json({ error: 'Invalid activity request id.' });
+  }
+  const act = (await pool.query('select * from activity_requests where id = $1', [actId])).rows[0];
+  if (!act) return res.status(404).json({ error: 'Activity request not found.' });
+
+  await pool.query('update activity_requests set status = $1 where id = $2', ['Rejected', actId]);
+
+  await pool.query(
+    `insert into notifications (faculty_id, title, message) values ($1, $2, $3)`,
+    [act.faculty_id, 'Activity Rejected', `Your activity request "${act.title}" has been rejected.`]
+  );
+
+  res.json({ ok: true });
+});
+
 app.get('/faculty', auth, async (req, res) => {
   const { rows } = await pool.query('select id, full_name as name from faculty order by full_name');
   res.json(rows);
@@ -112,7 +307,7 @@ app.post('/leaves/:id/substitute', auth, requireAdmin, async (req, res) => {
     return res.status(400).json({ error: 'Invalid leave or substitute id.' });
   }
 
-  const leave = (await pool.query('select faculty_id from leave_requests where id = $1', [leaveId])).rows[0];
+  const leave = (await pool.query('select * from leave_requests where id = $1', [leaveId])).rows[0];
   if (!leave) return res.status(404).json({ error: 'Leave request not found.' });
   if (leave.faculty_id === subId) {
     return res.status(400).json({ error: 'A teacher cannot cover their own leave.' });
@@ -137,6 +332,69 @@ app.post('/leaves/:id/substitute', auth, requireAdmin, async (req, res) => {
   }
 
   await pool.query('update leave_requests set substitute_id = $1 where id = $2', [subId, leaveId]);
+
+  // Notify substitute
+  await pool.query(
+    `insert into notifications (faculty_id, title, message) values ($1, $2, $3)`,
+    [subId, 'Substitute Assignment', `You have been assigned as substitute teacher for leave request: "${leave.title}" (${leave.start_date} to ${leave.end_date}).`]
+  );
+
+  res.json({ ok: true });
+});
+
+// Notifications routes
+app.get('/notifications', auth, async (req, res) => {
+  const { rows } = await pool.query(
+    `select id, title, message, read, to_char(created_at, 'YYYY-MM-DD HH24:MI') as created_at
+       from notifications
+      where faculty_id = $1
+      order by created_at desc`,
+    [req.user.sub]
+  );
+  res.json(rows);
+});
+
+app.post('/notifications/:id/read', auth, async (req, res) => {
+  const notifId = Number.parseInt(req.params.id, 10);
+  await pool.query('update notifications set read = true where id = $1 and faculty_id = $2', [notifId, req.user.sub]);
+  res.json({ ok: true });
+});
+
+// ---------- Admin Edit / Delete ----------
+app.put('/schedules/:id', auth, requireAdmin, async (req, res) => {
+  const schId = Number.parseInt(req.params.id, 10);
+  const { faculty_id, title, type, start_at, end_at, all_day, status } = req.body || {};
+  if (!Number.isInteger(schId)) return res.status(400).json({ error: 'Invalid schedule id.' });
+
+  const facultyIdInt = faculty_id !== undefined && faculty_id !== null && faculty_id !== '' ? Number.parseInt(faculty_id, 10) : null;
+
+  await pool.query(
+    `update schedules
+        set faculty_id = $1, title = $2, type = $3, start_at = $4::timestamptz, end_at = $5::timestamptz, all_day = $6, status = $7
+      where id = $8`,
+    [facultyIdInt, title, type, start_at, end_at, Boolean(all_day), status || 'Active', schId]
+  );
+  res.json({ ok: true });
+});
+
+app.delete('/schedules/:id', auth, requireAdmin, async (req, res) => {
+  const schId = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(schId)) return res.status(400).json({ error: 'Invalid schedule id.' });
+  await pool.query('delete from schedules where id = $1', [schId]);
+  res.json({ ok: true });
+});
+
+app.delete('/leaves/:id', auth, requireAdmin, async (req, res) => {
+  const leaveId = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(leaveId)) return res.status(400).json({ error: 'Invalid leave id.' });
+  await pool.query('delete from leave_requests where id = $1', [leaveId]);
+  res.json({ ok: true });
+});
+
+app.delete('/activity-requests/:id', auth, requireAdmin, async (req, res) => {
+  const actId = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(actId)) return res.status(400).json({ error: 'Invalid activity id.' });
+  await pool.query('delete from activity_requests where id = $1', [actId]);
   res.json({ ok: true });
 });
 

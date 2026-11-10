@@ -36,18 +36,93 @@ class ScheduleController extends ChangeNotifier {
       _all.any((other) => other.id != s.id && s.overlaps(other));
 
   Future<void> load() async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+    if (_all.isEmpty) {
+      _isLoading = true;
+      _error = null;
+      notifyListeners();
+    }
     try {
       _all = await _repository.fetchSchedules();
+      _error = null;
     } on ApiException catch (e) {
-      _error = e.message;
+      if (_all.isEmpty) _error = e.message;
     } catch (_) {
-      _error = 'Could not load schedules.';
+      if (_all.isEmpty) _error = 'Could not load schedules.';
     }
     _isLoading = false;
     notifyListeners();
+  }
+
+  Future<String?> createSchedule({
+    String? facultyId,
+    List<String>? facultyIds,
+    required String title,
+    required String type,
+    required String startAt,
+    required String endAt,
+    required bool allDay,
+    required String status,
+  }) async {
+    try {
+      await _repository.createSchedule(
+        facultyId: facultyId,
+        facultyIds: facultyIds,
+        title: title,
+        type: type,
+        startAt: startAt,
+        endAt: endAt,
+        allDay: allDay,
+        status: status,
+      );
+      await load();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not create schedule.';
+    }
+  }
+
+  Future<String?> updateSchedule({
+    required String id,
+    String? facultyId,
+    required String title,
+    required String type,
+    required String startAt,
+    required String endAt,
+    required bool allDay,
+    required String status,
+  }) async {
+    try {
+      await _repository.updateSchedule(
+        id: id,
+        facultyId: facultyId,
+        title: title,
+        type: type,
+        startAt: startAt,
+        endAt: endAt,
+        allDay: allDay,
+        status: status,
+      );
+      await load();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not update schedule.';
+    }
+  }
+
+  Future<String?> deleteSchedule(String id) async {
+    try {
+      await _repository.deleteSchedule(id);
+      await load();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not delete schedule.';
+    }
   }
 
   void setQuery(String value) {

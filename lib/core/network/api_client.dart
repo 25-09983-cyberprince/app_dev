@@ -40,6 +40,21 @@ class ApiClient {
         ),
       );
 
+  Future<dynamic> put(String path, [Map<String, dynamic>? body]) => _send(
+        () => _client.put(
+          Uri.parse('$baseUrl$path'),
+          headers: _headers,
+          body: jsonEncode(body ?? {}),
+        ),
+      );
+
+  Future<dynamic> delete(String path) => _send(
+        () => _client.delete(
+          Uri.parse('$baseUrl$path'),
+          headers: _headers,
+        ),
+      );
+
   Future<dynamic> _send(Future<http.Response> Function() request) async {
     try {
       final res = await request().timeout(const Duration(seconds: 15));

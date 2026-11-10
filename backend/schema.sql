@@ -28,5 +28,27 @@ create table if not exists leave_requests (
   start_date    date not null,
   end_date      date not null,
   substitute_id int references faculty(id) on delete set null,
+  status        text not null default 'Pending' check (status in ('Pending', 'Approved', 'Rejected')),
   check (end_date >= start_date)
+);
+
+alter table leave_requests add column if not exists status text not null default 'Pending' check (status in ('Pending', 'Approved', 'Rejected'));
+
+create table if not exists activity_requests (
+  id            serial primary key,
+  faculty_id    int not null references faculty(id) on delete cascade,
+  title         text not null,
+  start_at      timestamptz not null,
+  end_at        timestamptz not null,
+  status        text not null default 'Pending' check (status in ('Pending', 'Approved', 'Rejected')),
+  check (end_at > start_at)
+);
+
+create table if not exists notifications (
+  id         serial primary key,
+  faculty_id int not null references faculty(id) on delete cascade,
+  title      text not null,
+  message    text not null,
+  read       boolean not null default false,
+  created_at timestamptz not null default now()
 );

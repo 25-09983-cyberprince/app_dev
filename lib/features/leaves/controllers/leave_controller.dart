@@ -21,16 +21,19 @@ class LeaveController extends ChangeNotifier {
   int get substitutesAssigned => _leaves.where((l) => l.hasSubstitute).length;
 
   Future<void> load() async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
+    if (_leaves.isEmpty) {
+      _isLoading = true;
+      _error = null;
+      notifyListeners();
+    }
     try {
       _leaves = await _repository.fetchLeaves();
       _faculty = await _repository.fetchFaculty();
+      _error = null;
     } on ApiException catch (e) {
-      _error = e.message;
+      if (_leaves.isEmpty) _error = e.message;
     } catch (_) {
-      _error = 'Could not load leave requests.';
+      if (_leaves.isEmpty) _error = 'Could not load leave requests.';
     }
     _isLoading = false;
     notifyListeners();
@@ -47,6 +50,58 @@ class LeaveController extends ChangeNotifier {
       return e.message;
     } catch (_) {
       return 'Could not assign the substitute.';
+    }
+  }
+
+  Future<String?> applyLeave(String title, String startDate, String endDate) async {
+    try {
+      await _repository.applyLeave(title, startDate, endDate);
+      _leaves = await _repository.fetchLeaves();
+      notifyListeners();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not submit leave application.';
+    }
+  }
+
+  Future<String?> approveLeave(LeaveRequest leave) async {
+    try {
+      await _repository.approveLeave(leave.id);
+      _leaves = await _repository.fetchLeaves();
+      notifyListeners();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not approve leave.';
+    }
+  }
+
+  Future<String?> rejectLeave(LeaveRequest leave) async {
+    try {
+      await _repository.rejectLeave(leave.id);
+      _leaves = await _repository.fetchLeaves();
+      notifyListeners();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not reject leave.';
+    }
+  }
+
+  Future<String?> deleteLeave(String leaveId) async {
+    try {
+      await _repository.deleteLeave(leaveId);
+      _leaves = await _repository.fetchLeaves();
+      notifyListeners();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not delete leave request.';
     }
   }
 
