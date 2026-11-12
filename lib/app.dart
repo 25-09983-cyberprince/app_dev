@@ -20,12 +20,20 @@ class CanossaFacultySyncApp extends StatelessWidget {
       home: Scaffold(
         body: AppBackground(
           child: Consumer<AuthController>(
-            builder: (context, auth, _) => AnimatedSwitcher(
-              duration: const Duration(milliseconds: 500),
-              child: auth.isLoggedIn
-                  ? const DashboardShell(key: ValueKey('dashboard'))
-                  : const LoginScreen(key: ValueKey('login')),
-            ),
+            builder: (context, auth, _) {
+              if (auth.isInitializing) {
+                return const Center(
+                  key: ValueKey('splash'),
+                  child: CircularProgressIndicator(color: Colors.white),
+                );
+              }
+              return AnimatedSwitcher(
+                duration: const Duration(milliseconds: 500),
+                child: auth.isLoggedIn
+                    ? const DashboardShell(key: ValueKey('dashboard'))
+                    : const LoginScreen(key: ValueKey('login')),
+              );
+            },
           ),
         ),
       ),

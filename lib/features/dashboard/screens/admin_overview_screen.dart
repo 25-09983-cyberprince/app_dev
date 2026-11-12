@@ -48,40 +48,83 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            MetricTile(
-              label: 'Synced Trackers',
-              value: '${schedules.all.length}',
-              icon: Icons.sync_rounded,
-              color: Colors.white,
-            ),
-            const SizedBox(width: 12),
-            MetricTile(
-              label: 'Conflicts Found',
-              value: '${schedules.conflictCount}',
-              icon: Icons.report_problem_rounded,
-              color: Colors.orangeAccent,
-            ),
-            const SizedBox(width: 12),
-            MetricTile(
-              label: 'Substitutes Set',
-              value: '${leaves.substitutesAssigned}',
-              icon: Icons.people_alt_rounded,
-              color: AppColors.gold,
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isSmall = constraints.maxWidth < 450;
+            if (isSmall) {
+              return Column(
+                children: [
+                  Row(
+                    children: [
+                      MetricTile(
+                        label: 'Synced Trackers',
+                        value: '${schedules.all.length}',
+                        icon: Icons.sync_rounded,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 8),
+                      MetricTile(
+                        label: 'Conflicts Found',
+                        value: '${schedules.conflictCount}',
+                        icon: Icons.report_problem_rounded,
+                        color: Colors.orangeAccent,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      MetricTile(
+                        label: 'Substitutes Set',
+                        value: '${leaves.substitutesAssigned}',
+                        icon: Icons.people_alt_rounded,
+                        color: AppColors.gold,
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                MetricTile(
+                  label: 'Synced Trackers',
+                  value: '${schedules.all.length}',
+                  icon: Icons.sync_rounded,
+                  color: Colors.white,
+                ),
+                const SizedBox(width: 12),
+                MetricTile(
+                  label: 'Conflicts Found',
+                  value: '${schedules.conflictCount}',
+                  icon: Icons.report_problem_rounded,
+                  color: Colors.orangeAccent,
+                ),
+                const SizedBox(width: 12),
+                MetricTile(
+                  label: 'Substitutes Set',
+                  value: '${leaves.substitutesAssigned}',
+                  icon: Icons.people_alt_rounded,
+                  color: AppColors.gold,
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 20),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 10,
           children: [
             const Text(
               'Real-Time Tracking Operational Monitor',
               style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
             ),
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: AppColors.blue),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.gold, foregroundColor: AppColors.blue),
               onPressed: () => _showCreateScheduleDialog(context),
               icon: const Icon(Icons.add_rounded),
               label: const Text('Create Schedule & Assign'),
@@ -175,7 +218,7 @@ class _CreateScheduleDialogState extends State<CreateScheduleDialog> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: _type,
+                initialValue: _type,
                 decoration: const InputDecoration(labelText: 'Schedule Type'),
                 items: const [
                   DropdownMenuItem(value: 'classSession', child: Text('Class Session')),
@@ -234,7 +277,7 @@ class _CreateScheduleDialogState extends State<CreateScheduleDialog> {
                 ),
               ] else ...[
                 DropdownButtonFormField<String?>(
-                  value: _selectedFacultyId,
+                  initialValue: _selectedFacultyId,
                   decoration: const InputDecoration(labelText: 'Assign Teacher (Optional for All Faculty)'),
                   items: [
                     const DropdownMenuItem(value: null, child: Text('— All Faculty / Institution —')),

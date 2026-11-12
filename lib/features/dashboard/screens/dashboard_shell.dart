@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -39,9 +41,11 @@ class DashboardShell extends StatefulWidget {
 class _DashboardShellState extends State<DashboardShell> {
   int _index = 0;
   final _search = TextEditingController();
+  Timer? _realtimeSyncTimer;
 
   @override
   void dispose() {
+    _realtimeSyncTimer?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -51,7 +55,13 @@ class _DashboardShellState extends State<DashboardShell> {
     super.initState();
     // Load after the first frame so providers aren't notified during build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _reload();
+      if (mounted) {
+        _reload();
+        // Real-time automatic background synchronization every 4 seconds
+        _realtimeSyncTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+          if (mounted) _reload();
+        });
+      }
     });
   }
 

@@ -108,24 +108,42 @@ class _AppHeaderState extends State<AppHeader> {
     final unreadCount = _notifications.where((n) => !n.read).length;
 
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        const Expanded(
+        Image.asset(
+          'assets/images/Logo.png',
+          height: 38,
+          width: 38,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => const Icon(
+            Icons.calendar_month_rounded,
+            color: AppColors.gold,
+            size: 32,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                AppStrings.collegeName,
-                style: TextStyle(
-                    color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: const Text(
+                  AppStrings.collegeName,
+                  style: TextStyle(
+                      color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+                ),
               ),
-              Text(
+              const Text(
                 AppStrings.dashboardSubtitle,
-                style: TextStyle(color: AppColors.gold, fontSize: 13, fontWeight: FontWeight.w500),
+                style: TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w500),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
         ),
+        const SizedBox(width: 8),
         Stack(
           children: [
             IconButton(

@@ -12,13 +12,25 @@ dependencies:
   cupertino_icons: ^1.0.8
   provider: ^6.1.2
   http: ^1.2.2
+  shared_preferences: ^2.2.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
+  flutter_launcher_icons: ^0.13.1
+
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: true
+  image_path: "assets/images/Logo.png"
+  adaptive_icon_background: "#0A192F"
+  adaptive_icon_foreground: "assets/images/Logo.png"
 
 flutter:
   uses-material-design: true
   assets:
     - assets/images/
+
+dependency_overrides:
+  shared_preferences_foundation: 2.5.4

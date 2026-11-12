@@ -12,4 +12,10 @@ class AppUser {
         name: json['name'] as String,
         role: UserRole.values.byName(json['role'] as String),
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'role': role.name,
+      };
 }

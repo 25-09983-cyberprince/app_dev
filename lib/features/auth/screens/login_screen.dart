@@ -59,25 +59,35 @@ class _LoginScreenState extends State<LoginScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.gold,
+              color: Colors.white.withValues(alpha: 0.15),
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.gold.withValues(alpha: 0.4),
-                  blurRadius: 10,
+                  color: AppColors.gold.withValues(alpha: 0.3),
+                  blurRadius: 12,
                   spreadRadius: 2,
                 ),
               ],
             ),
-            child: const Icon(Icons.lock_person_rounded, size: 42, color: AppColors.blue),
+            child: Image.asset(
+              'assets/images/Logo.png',
+              height: 85,
+              width: 85,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(
+                Icons.calendar_month_rounded,
+                size: 64,
+                color: AppColors.gold,
+              ),
+            ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           const Text(
             AppStrings.collegeName,
             style: TextStyle(
-                color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 1.5),
+                color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold, letterSpacing: 1.5),
           ),
           const Text(
             AppStrings.portalName,

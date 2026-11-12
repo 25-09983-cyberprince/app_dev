@@ -22,14 +22,15 @@ class ScheduleGrid extends StatelessWidget {
     final controller = context.read<ScheduleController>();
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth > 840 ? 3 : (constraints.maxWidth > 520 ? 2 : 1);
+        final w = constraints.maxWidth;
+        final columns = w > 1100 ? 4 : (w > 750 ? 3 : (w > 480 ? 2 : 1));
         return GridView.builder(
           physics: const BouncingScrollPhysics(),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            mainAxisExtent: 140,
+            mainAxisExtent: 145,
           ),
           itemCount: schedules.length,
           itemBuilder: (context, i) => ScheduleCard(

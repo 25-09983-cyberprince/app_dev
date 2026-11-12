@@ -35,6 +35,43 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+// ---------- SSE real-time broadcast ----------
+const sseClients = new Set();
+
+function broadcastChange(type = 'data_changed') {
+  const payload = `data: ${JSON.stringify({ type, timestamp: Date.now() })}\n\n`;
+  for (const res of sseClients) {
+    try {
+      res.write(payload);
+    } catch (_) {
+      sseClients.delete(res);
+    }
+  }
+}
+
+app.get('/events', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  sseClients.add(res);
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(': heartbeat\n\n');
+    } catch (_) {
+      clearInterval(heartbeat);
+      sseClients.delete(res);
+    }
+  }, 20000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    sseClients.delete(res);
+  });
+});
+
 // ---------- routes ----------
 app.get('/health', async (req, res) => {
   try {
@@ -102,6 +139,7 @@ app.post('/schedules', auth, requireAdmin, async (req, res) => {
        values (null, $1, $2, $3::timestamptz, $4::timestamptz, $5, $6) returning id`,
       [String(title).trim(), type, start_at, end_at, Boolean(all_day), status || 'Active']
     );
+    broadcastChange('schedule_created');
     res.json({ ok: true, id: sch.id });
   } else {
     const ids = [];
@@ -118,6 +156,7 @@ app.post('/schedules', auth, requireAdmin, async (req, res) => {
         [fid, 'New Schedule Assigned', `You have been assigned to: "${title}" (${start_at}).`]
       );
     }
+    broadcastChange('schedule_created');
     res.json({ ok: true, ids });
   }
 });
@@ -163,6 +202,7 @@ app.post('/leaves', auth, async (req, res) => {
     );
   }
 
+  broadcastChange('leave_created');
   res.json({ ok: true, id: leave.id });
 });
 
@@ -190,6 +230,7 @@ app.post('/leaves/:id/approve', auth, requireAdmin, async (req, res) => {
     [leave.faculty_id, 'Leave Approved', `Your leave request "${leave.title}" (${leave.start_date} to ${leave.end_date}) has been approved.`]
   );
 
+  broadcastChange('leave_approved');
   res.json({ ok: true });
 });
 
@@ -210,6 +251,7 @@ app.post('/leaves/:id/reject', auth, requireAdmin, async (req, res) => {
     [leave.faculty_id, 'Leave Rejected', `Your leave request "${leave.title}" (${leave.start_date} to ${leave.end_date}) has been rejected.`]
   );
 
+  broadcastChange('leave_rejected');
   res.json({ ok: true });
 });
 
@@ -250,6 +292,7 @@ app.post('/activity-requests', auth, async (req, res) => {
     );
   }
 
+  broadcastChange('activity_created');
   res.json({ ok: true, id: act.id });
 });
 
@@ -274,6 +317,7 @@ app.post('/activity-requests/:id/approve', auth, requireAdmin, async (req, res) 
     [act.faculty_id, 'Activity Approved', `Your activity request "${act.title}" has been approved and added to the schedule.`]
   );
 
+  broadcastChange('activity_approved');
   res.json({ ok: true });
 });
 
@@ -292,6 +336,7 @@ app.post('/activity-requests/:id/reject', auth, requireAdmin, async (req, res) =
     [act.faculty_id, 'Activity Rejected', `Your activity request "${act.title}" has been rejected.`]
   );
 
+  broadcastChange('activity_rejected');
   res.json({ ok: true });
 });
 
@@ -339,6 +384,7 @@ app.post('/leaves/:id/substitute', auth, requireAdmin, async (req, res) => {
     [subId, 'Substitute Assignment', `You have been assigned as substitute teacher for leave request: "${leave.title}" (${leave.start_date} to ${leave.end_date}).`]
   );
 
+  broadcastChange('substitute_assigned');
   res.json({ ok: true });
 });
 
@@ -374,6 +420,7 @@ app.put('/schedules/:id', auth, requireAdmin, async (req, res) => {
       where id = $8`,
     [facultyIdInt, title, type, start_at, end_at, Boolean(all_day), status || 'Active', schId]
   );
+  broadcastChange('schedule_updated');
   res.json({ ok: true });
 });
 
@@ -381,6 +428,7 @@ app.delete('/schedules/:id', auth, requireAdmin, async (req, res) => {
   const schId = Number.parseInt(req.params.id, 10);
   if (!Number.isInteger(schId)) return res.status(400).json({ error: 'Invalid schedule id.' });
   await pool.query('delete from schedules where id = $1', [schId]);
+  broadcastChange('schedule_deleted');
   res.json({ ok: true });
 });
 
@@ -388,6 +436,7 @@ app.delete('/leaves/:id', auth, requireAdmin, async (req, res) => {
   const leaveId = Number.parseInt(req.params.id, 10);
   if (!Number.isInteger(leaveId)) return res.status(400).json({ error: 'Invalid leave id.' });
   await pool.query('delete from leave_requests where id = $1', [leaveId]);
+  broadcastChange('leave_deleted');
   res.json({ ok: true });
 });
 
@@ -395,6 +444,7 @@ app.delete('/activity-requests/:id', auth, requireAdmin, async (req, res) => {
   const actId = Number.parseInt(req.params.id, 10);
   if (!Number.isInteger(actId)) return res.status(400).json({ error: 'Invalid activity id.' });
   await pool.query('delete from activity_requests where id = $1', [actId]);
+  broadcastChange('activity_deleted');
   res.json({ ok: true });
 });
 

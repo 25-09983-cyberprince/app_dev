@@ -15,7 +15,10 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  void signOut() {}
+  Future<AppUser?> tryAutoLogin() async => null;
+
+  @override
+  Future<void> signOut() async {}
 }
 
 void main() {
