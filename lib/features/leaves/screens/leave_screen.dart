@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/file_saver.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../auth/models/app_user.dart';
+import '../../reports/data/report_generator.dart';
 import '../../schedules/controllers/schedule_controller.dart';
 import '../controllers/leave_controller.dart';
 import '../models/leave_request.dart';
@@ -56,6 +58,26 @@ class _LeaveScreenState extends State<LeaveScreen> {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(error ?? 'Leave application rejected.')),
+    );
+  }
+
+  void _exportLeaves(BuildContext context) {
+    final user = context.read<AuthController>().user;
+    final isAdmin = user?.role == UserRole.admin;
+    final leaves = context.read<LeaveController>().leaves;
+    final csv = ReportGenerator.generateLeaveCsv(
+      leaves: leaves,
+      user: user,
+      isAdmin: isAdmin,
+    );
+    final dateStr = DateTime.now().toString().substring(0, 10);
+    final filename = isAdmin
+        ? 'Master_Leaves_Report_$dateStr.csv'
+        : 'Faculty_Leaves_${user?.name.replaceAll(" ", "_")}_$dateStr.csv';
+
+    downloadCsvFile(csv, filename);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Leave tracker report exported as "$filename"')),
     );
   }
 
@@ -126,11 +148,26 @@ class _LeaveScreenState extends State<LeaveScreen> {
           children: [
             const Text('Leave Management Tracker',
                 style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: AppColors.blue),
-              onPressed: () => _applyLeave(context),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Apply Leave'),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.gold,
+                    side: const BorderSide(color: AppColors.gold),
+                  ),
+                  onPressed: () => _exportLeaves(context),
+                  icon: const Icon(Icons.file_download_rounded, size: 18),
+                  label: const Text('Export CSV'),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: AppColors.blue),
+                  onPressed: () => _applyLeave(context),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Apply Leave'),
+                ),
+              ],
             ),
           ],
         ),

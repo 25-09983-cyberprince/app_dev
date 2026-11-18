@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../reports/screens/reports_screen.dart';
 import '../models/notification_item.dart';
 
 class AppHeader extends StatefulWidget {
@@ -42,6 +43,26 @@ class _AppHeaderState extends State<AppHeader> {
       await api.post('/notifications/$id/read');
       await _fetchNotifications();
     } catch (_) {}
+  }
+
+  void _showReportsHub(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        contentPadding: const EdgeInsets.all(16),
+        content: const SizedBox(
+          width: 700,
+          height: 550,
+          child: ReportsScreen(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showNotificationHub(BuildContext context) {
@@ -121,20 +142,20 @@ class _AppHeaderState extends State<AppHeader> {
           ),
         ),
         const SizedBox(width: 10),
-        Expanded(
+        const Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: const Text(
+                child: Text(
                   AppStrings.collegeName,
                   style: TextStyle(
                       color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 1.2),
                 ),
               ),
-              const Text(
+              Text(
                 AppStrings.dashboardSubtitle,
                 style: TextStyle(color: AppColors.gold, fontSize: 12, fontWeight: FontWeight.w500),
                 maxLines: 1,
@@ -144,6 +165,11 @@ class _AppHeaderState extends State<AppHeader> {
           ),
         ),
         const SizedBox(width: 8),
+        IconButton(
+          icon: const Icon(Icons.assessment_rounded, color: Colors.white70),
+          tooltip: 'Reports & Export',
+          onPressed: () => _showReportsHub(context),
+        ),
         Stack(
           children: [
             IconButton(

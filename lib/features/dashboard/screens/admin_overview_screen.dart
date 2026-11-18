@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/file_saver.dart';
 import '../../../core/widgets/metric_tile.dart';
+import '../../activities/controllers/activity_controller.dart';
+import '../../auth/controllers/auth_controller.dart';
 import '../../leaves/controllers/leave_controller.dart';
 import '../../leaves/models/leave_request.dart';
+import '../../reports/data/report_generator.dart';
 import '../../schedules/controllers/schedule_controller.dart';
 import '../../schedules/widgets/schedule_grid.dart';
 
@@ -23,6 +27,26 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
     showDialog(
       context: context,
       builder: (ctx) => CreateScheduleDialog(facultyList: facultyList),
+    );
+  }
+
+  void _exportMasterReport(BuildContext context) {
+    final user = context.read<AuthController>().user;
+    final schedules = context.read<ScheduleController>().all;
+    final leaves = context.read<LeaveController>().leaves;
+    final activities = context.read<ActivityController>().activities;
+
+    final csv = ReportGenerator.generateScheduleCsv(
+      schedules: schedules,
+      user: user,
+      isAdmin: true,
+    );
+    final dateStr = DateTime.now().toString().substring(0, 10);
+    final filename = 'Master_Schedules_Report_$dateStr.csv';
+
+    downloadCsvFile(csv, filename);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Master report exported as "$filename"')),
     );
   }
 
@@ -122,12 +146,27 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
               'Real-Time Tracking Operational Monitor',
               style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
             ),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.gold, foregroundColor: AppColors.blue),
-              onPressed: () => _showCreateScheduleDialog(context),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Create Schedule & Assign'),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.gold,
+                    side: const BorderSide(color: AppColors.gold),
+                  ),
+                  onPressed: () => _exportMasterReport(context),
+                  icon: const Icon(Icons.file_download_rounded, size: 18),
+                  label: const Text('Export Master CSV'),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.gold, foregroundColor: AppColors.blue),
+                  onPressed: () => _showCreateScheduleDialog(context),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Create Schedule & Assign'),
+                ),
+              ],
             ),
           ],
         ),

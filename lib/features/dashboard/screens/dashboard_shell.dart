@@ -15,6 +15,7 @@ import '../../auth/controllers/auth_controller.dart';
 import '../../auth/models/app_user.dart';
 import '../../leaves/controllers/leave_controller.dart';
 import '../../leaves/screens/leave_screen.dart';
+import '../../reports/screens/reports_screen.dart';
 import '../../schedules/controllers/schedule_controller.dart';
 import '../../schedules/screens/schedule_screen.dart';
 import '../widgets/app_header.dart';
@@ -136,6 +137,7 @@ class _DashboardShellState extends State<DashboardShell> {
             showSearch: true),
         const _NavItem('Leaves', Icons.person_off_rounded, LeaveScreen()),
         const _NavItem('Activities', Icons.event_rounded, ActivityScreen()),
+        const _NavItem('Reports', Icons.assessment_rounded, ReportsScreen()),
         const _NavItem('Assistant', Icons.smart_toy_rounded, AssistantScreen(),
             needsData: false),
       ];
