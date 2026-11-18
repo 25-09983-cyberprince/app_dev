@@ -12,17 +12,19 @@ class LeaveController extends ChangeNotifier {
   List<LeaveRequest> _leaves = [];
   List<FacultyOption> _faculty = [];
   bool _isLoading = false;
+  bool _hasInitialLoaded = false;
   String? _error;
 
   List<LeaveRequest> get leaves => List.unmodifiable(_leaves);
   List<FacultyOption> get faculty => List.unmodifiable(_faculty);
-  bool get isLoading => _isLoading;
+  bool get isLoading => _isLoading && !_hasInitialLoaded;
+  bool get hasInitialLoaded => _hasInitialLoaded;
   String? get error => _error;
   int get substitutesAssigned => _leaves.where((l) => l.hasSubstitute).length;
 
-  Future<void> load() async {
-    final isFirst = _leaves.isEmpty;
-    if (isFirst) {
+  Future<void> load({bool silent = false}) async {
+    final showLoading = !_hasInitialLoaded && !silent;
+    if (showLoading) {
       _isLoading = true;
       _error = null;
       notifyListeners();
@@ -31,17 +33,18 @@ class LeaveController extends ChangeNotifier {
       final fetchedLeaves = await _repository.fetchLeaves();
       final fetchedFaculty = await _repository.fetchFaculty();
       _error = null;
-      if (isFirst || !listEquals(_leaves, fetchedLeaves) || !listEquals(_faculty, fetchedFaculty)) {
+      _hasInitialLoaded = true;
+      if (!listEquals(_leaves, fetchedLeaves) || !listEquals(_faculty, fetchedFaculty)) {
         _leaves = fetchedLeaves;
         _faculty = fetchedFaculty;
         notifyListeners();
       }
     } on ApiException catch (e) {
-      if (isFirst) _error = e.message;
+      if (!_hasInitialLoaded) _error = e.message;
     } catch (_) {
-      if (isFirst) _error = 'Could not load leave requests.';
+      if (!_hasInitialLoaded) _error = 'Could not load leave requests.';
     } finally {
-      if (isFirst) {
+      if (showLoading) {
         _isLoading = false;
         notifyListeners();
       }
@@ -52,8 +55,7 @@ class LeaveController extends ChangeNotifier {
   Future<String?> assignSubstitute(LeaveRequest leave, FacultyOption substitute) async {
     try {
       await _repository.assignSubstitute(leave.id, substitute.id);
-      _leaves = await _repository.fetchLeaves();
-      notifyListeners();
+      await load(silent: true);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -65,8 +67,7 @@ class LeaveController extends ChangeNotifier {
   Future<String?> applyLeave(String title, String startDate, String endDate) async {
     try {
       await _repository.applyLeave(title, startDate, endDate);
-      _leaves = await _repository.fetchLeaves();
-      notifyListeners();
+      await load(silent: true);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -78,8 +79,7 @@ class LeaveController extends ChangeNotifier {
   Future<String?> approveLeave(LeaveRequest leave) async {
     try {
       await _repository.approveLeave(leave.id);
-      _leaves = await _repository.fetchLeaves();
-      notifyListeners();
+      await load(silent: true);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -91,8 +91,7 @@ class LeaveController extends ChangeNotifier {
   Future<String?> rejectLeave(LeaveRequest leave) async {
     try {
       await _repository.rejectLeave(leave.id);
-      _leaves = await _repository.fetchLeaves();
-      notifyListeners();
+      await load(silent: true);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -104,8 +103,7 @@ class LeaveController extends ChangeNotifier {
   Future<String?> deleteLeave(String leaveId) async {
     try {
       await _repository.deleteLeave(leaveId);
-      _leaves = await _repository.fetchLeaves();
-      notifyListeners();
+      await load(silent: true);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -118,6 +116,8 @@ class LeaveController extends ChangeNotifier {
     _leaves = [];
     _faculty = [];
     _error = null;
+    _hasInitialLoaded = false;
+    _isLoading = false;
     notifyListeners();
   }
 }

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../auth/models/app_user.dart';
+import '../../schedules/controllers/schedule_controller.dart';
 import '../controllers/leave_controller.dart';
 import '../models/leave_request.dart';
 import '../widgets/leave_card.dart';
@@ -43,6 +44,7 @@ class _LeaveScreenState extends State<LeaveScreen> {
     final controller = context.read<LeaveController>();
     final error = await controller.approveLeave(leave);
     if (!context.mounted) return;
+    context.read<ScheduleController>().load(silent: true);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(error ?? 'Leave application approved and added to schedule.')),
     );

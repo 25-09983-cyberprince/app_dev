@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../auth/models/app_user.dart';
+import '../../schedules/controllers/schedule_controller.dart';
 import '../controllers/activity_controller.dart';
 import '../models/activity_request.dart';
 import '../widgets/activity_card.dart';
@@ -20,6 +21,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
     final controller = context.read<ActivityController>();
     final error = await controller.approveActivity(act);
     if (!context.mounted) return;
+    context.read<ScheduleController>().load(silent: true);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(error ?? 'Activity approved and added to schedule.')),
     );

@@ -12,9 +12,11 @@ class ScheduleController extends ChangeNotifier {
   List<FacultySchedule> _all = [];
   String _query = '';
   bool _isLoading = false;
+  bool _hasInitialLoaded = false;
   String? _error;
 
-  bool get isLoading => _isLoading;
+  bool get isLoading => _isLoading && !_hasInitialLoaded;
+  bool get hasInitialLoaded => _hasInitialLoaded;
   String? get error => _error;
   List<FacultySchedule> get all => List.unmodifiable(_all);
 
@@ -35,9 +37,9 @@ class ScheduleController extends ChangeNotifier {
   bool hasConflict(FacultySchedule s) =>
       _all.any((other) => other.id != s.id && s.overlaps(other));
 
-  Future<void> load() async {
-    final isFirst = _all.isEmpty;
-    if (isFirst) {
+  Future<void> load({bool silent = false}) async {
+    final showLoading = !_hasInitialLoaded && !silent;
+    if (showLoading) {
       _isLoading = true;
       _error = null;
       notifyListeners();
@@ -45,16 +47,17 @@ class ScheduleController extends ChangeNotifier {
     try {
       final fetched = await _repository.fetchSchedules();
       _error = null;
-      if (isFirst || !listEquals(_all, fetched)) {
+      _hasInitialLoaded = true;
+      if (!listEquals(_all, fetched)) {
         _all = fetched;
         notifyListeners();
       }
     } on ApiException catch (e) {
-      if (isFirst) _error = e.message;
+      if (!_hasInitialLoaded) _error = e.message;
     } catch (_) {
-      if (isFirst) _error = 'Could not load schedules.';
+      if (!_hasInitialLoaded) _error = 'Could not load schedules.';
     } finally {
-      if (isFirst) {
+      if (showLoading) {
         _isLoading = false;
         notifyListeners();
       }
@@ -82,7 +85,7 @@ class ScheduleController extends ChangeNotifier {
         allDay: allDay,
         status: status,
       );
-      await load();
+      await load(silent: true);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -112,7 +115,7 @@ class ScheduleController extends ChangeNotifier {
         allDay: allDay,
         status: status,
       );
-      await load();
+      await load(silent: true);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -124,7 +127,7 @@ class ScheduleController extends ChangeNotifier {
   Future<String?> deleteSchedule(String id) async {
     try {
       await _repository.deleteSchedule(id);
-      await load();
+      await load(silent: true);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -143,6 +146,8 @@ class ScheduleController extends ChangeNotifier {
     _all = [];
     _query = '';
     _error = null;
+    _hasInitialLoaded = false;
+    _isLoading = false;
     notifyListeners();
   }
 }

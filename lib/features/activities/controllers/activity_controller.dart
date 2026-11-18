@@ -11,15 +11,17 @@ class ActivityController extends ChangeNotifier {
 
   List<ActivityRequest> _activities = [];
   bool _isLoading = false;
+  bool _hasInitialLoaded = false;
   String? _error;
 
   List<ActivityRequest> get activities => List.unmodifiable(_activities);
-  bool get isLoading => _isLoading;
+  bool get isLoading => _isLoading && !_hasInitialLoaded;
+  bool get hasInitialLoaded => _hasInitialLoaded;
   String? get error => _error;
 
-  Future<void> load() async {
-    final isFirst = _activities.isEmpty;
-    if (isFirst) {
+  Future<void> load({bool silent = false}) async {
+    final showLoading = !_hasInitialLoaded && !silent;
+    if (showLoading) {
       _isLoading = true;
       _error = null;
       notifyListeners();
@@ -27,16 +29,17 @@ class ActivityController extends ChangeNotifier {
     try {
       final fetched = await _repository.fetchActivities();
       _error = null;
-      if (isFirst || !listEquals(_activities, fetched)) {
+      _hasInitialLoaded = true;
+      if (!listEquals(_activities, fetched)) {
         _activities = fetched;
         notifyListeners();
       }
     } on ApiException catch (e) {
-      if (isFirst) _error = e.message;
+      if (!_hasInitialLoaded) _error = e.message;
     } catch (_) {
-      if (isFirst) _error = 'Could not load activities.';
+      if (!_hasInitialLoaded) _error = 'Could not load activities.';
     } finally {
-      if (isFirst) {
+      if (showLoading) {
         _isLoading = false;
         notifyListeners();
       }
@@ -46,8 +49,7 @@ class ActivityController extends ChangeNotifier {
   Future<String?> createActivity(String title, String startAt, String endAt) async {
     try {
       await _repository.createActivity(title, startAt, endAt);
-      _activities = await _repository.fetchActivities();
-      notifyListeners();
+      await load(silent: true);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -59,8 +61,7 @@ class ActivityController extends ChangeNotifier {
   Future<String?> approveActivity(ActivityRequest act) async {
     try {
       await _repository.approveActivity(act.id);
-      _activities = await _repository.fetchActivities();
-      notifyListeners();
+      await load(silent: true);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -72,8 +73,7 @@ class ActivityController extends ChangeNotifier {
   Future<String?> rejectActivity(ActivityRequest act) async {
     try {
       await _repository.rejectActivity(act.id);
-      _activities = await _repository.fetchActivities();
-      notifyListeners();
+      await load(silent: true);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -85,8 +85,7 @@ class ActivityController extends ChangeNotifier {
   Future<String?> deleteActivity(String id) async {
     try {
       await _repository.deleteActivity(id);
-      _activities = await _repository.fetchActivities();
-      notifyListeners();
+      await load(silent: true);
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -98,6 +97,8 @@ class ActivityController extends ChangeNotifier {
   void clear() {
     _activities = [];
     _error = null;
+    _hasInitialLoaded = false;
+    _isLoading = false;
     notifyListeners();
   }
 }

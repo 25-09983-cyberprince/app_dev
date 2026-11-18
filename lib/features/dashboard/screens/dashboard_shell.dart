@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../activities/controllers/activity_controller.dart';
@@ -43,10 +46,12 @@ class _DashboardShellState extends State<DashboardShell> {
   final _search = TextEditingController();
   final _searchFocusNode = FocusNode();
   Timer? _realtimeSyncTimer;
+  StreamSubscription? _sseSubscription;
 
   @override
   void dispose() {
     _realtimeSyncTimer?.cancel();
+    _sseSubscription?.cancel();
     _search.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -58,24 +63,65 @@ class _DashboardShellState extends State<DashboardShell> {
     // Load after the first frame so providers aren't notified during build.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _reload();
-        // Smart background sync: auto-sync every 12s, but pause while typing
-        _realtimeSyncTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+        _reload(silent: false);
+        _connectSse();
+        // Silent background sync: auto-sync every 8s, pause while typing
+        _realtimeSyncTimer = Timer.periodic(const Duration(seconds: 8), (_) {
           if (mounted && !_searchFocusNode.hasFocus) {
-            _reload();
+            _reload(silent: true);
           }
         });
       }
     });
   }
 
-  void _reload() {
-    context.read<ScheduleController>().load();
-    context.read<LeaveController>().load();
-    context.read<ActivityController>().load();
+  void _connectSse() {
+    _sseSubscription?.cancel();
+    final api = context.read<ApiClient>();
+    if (api.token == null) return;
+    try {
+      final client = http.Client();
+      final request = http.Request('GET', Uri.parse('${api.baseUrl}/events'));
+      request.headers['Authorization'] = 'Bearer ${api.token}';
+
+      client.send(request).then((response) {
+        if (response.statusCode == 200) {
+          _sseSubscription = response.stream
+              .transform(utf8.decoder)
+              .transform(const LineSplitter())
+              .listen(
+            (line) {
+              if (line.startsWith('data:')) {
+                if (mounted && !_searchFocusNode.hasFocus) {
+                  _reload(silent: true);
+                }
+              }
+            },
+            onError: (_) {
+              Future.delayed(const Duration(seconds: 5), () {
+                if (mounted) _connectSse();
+              });
+            },
+            onDone: () {
+              Future.delayed(const Duration(seconds: 5), () {
+                if (mounted) _connectSse();
+              });
+            },
+          );
+        }
+      }).catchError((_) {});
+    } catch (_) {}
+  }
+
+  void _reload({bool silent = true}) {
+    context.read<ScheduleController>().load(silent: silent);
+    context.read<LeaveController>().load(silent: silent);
+    context.read<ActivityController>().load(silent: silent);
   }
 
   void _logout() {
+    _sseSubscription?.cancel();
+    _realtimeSyncTimer?.cancel();
     context.read<ScheduleController>().clear();
     context.read<LeaveController>().clear();
     context.read<ActivityController>().clear();
@@ -101,12 +147,13 @@ class _DashboardShellState extends State<DashboardShell> {
     final schedules = context.watch<ScheduleController>();
     final leaves = context.watch<LeaveController>();
     final activities = context.watch<ActivityController>();
-    final isInitialLoading = (schedules.all.isEmpty && schedules.isLoading) ||
-        (leaves.leaves.isEmpty && leaves.isLoading) ||
-        (activities.activities.isEmpty && activities.isLoading);
-    final hasError = (schedules.all.isEmpty ? schedules.error : null) ??
-        (leaves.leaves.isEmpty ? leaves.error : null) ??
-        (activities.activities.isEmpty ? activities.error : null);
+
+    final isInitialLoading = !schedules.hasInitialLoaded ||
+        !leaves.hasInitialLoaded ||
+        !activities.hasInitialLoaded;
+    final hasError = (!schedules.hasInitialLoaded ? schedules.error : null) ??
+        (!leaves.hasInitialLoaded ? leaves.error : null) ??
+        (!activities.hasInitialLoaded ? activities.error : null);
 
     final items = _items(isAdmin);
     final index = _index.clamp(0, items.length - 1);
@@ -143,7 +190,7 @@ class _DashboardShellState extends State<DashboardShell> {
             child: blocked
                 ? (isInitialLoading
                     ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
-                    : ErrorView(message: hasError!, onRetry: _reload))
+                    : ErrorView(message: hasError!, onRetry: () => _reload(silent: false)))
                 : IndexedStack(
                     index: index,
                     children: [for (final item in items) item.screen],
