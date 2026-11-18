@@ -1,3 +1,4 @@
+import '../../../core/utils/time_utils.dart';
 import '../../activities/models/activity_request.dart';
 import '../../auth/models/app_user.dart';
 import '../../leaves/models/leave_request.dart';
@@ -6,7 +7,7 @@ import '../../schedules/models/faculty_schedule.dart';
 class ReportGenerator {
   ReportGenerator._();
 
-  /// Generates CSV data for Schedules.
+  /// Generates CSV data for Schedules without ID, Status, or Conflict columns.
   /// If [isAdmin] is false, filters data to include only schedules assigned to [user] or all-faculty events.
   static String generateScheduleCsv({
     required List<FacultySchedule> schedules,
@@ -18,25 +19,23 @@ class ReportGenerator {
         : schedules.where((s) => s.facultyName == user?.name || s.isAllFaculty).toList();
 
     final buffer = StringBuffer();
-    buffer.writeln('ID,Title,Type,Faculty/Assigned,Start Time,End Time,All Day,Status,Conflict Detected');
+    buffer.writeln('Title,Type,Faculty/Assigned,Start Time,End Time,All Day');
 
     for (final s in list) {
       final title = _escapeCsv(s.title);
       final type = _escapeCsv(s.type.label);
       final faculty = _escapeCsv(s.facultyName);
-      final start = _escapeCsv(s.start.toIso8601String());
-      final end = _escapeCsv(s.end.toIso8601String());
+      final start = _escapeCsv('${formatDate(s.start)} ${formatTime(s.start)}');
+      final end = _escapeCsv('${formatDate(s.end)} ${formatTime(s.end)}');
       final allDay = s.allDay ? 'Yes' : 'No';
-      final status = _escapeCsv(s.status);
-      final conflict = schedules.any((o) => o.id != s.id && s.overlaps(o)) ? 'YES' : 'NO';
 
-      buffer.writeln('${s.id},$title,$type,$faculty,$start,$end,$allDay,$status,$conflict');
+      buffer.writeln('$title,$type,$faculty,$start,$end,$allDay');
     }
 
     return buffer.toString();
   }
 
-  /// Generates CSV data for Leaves.
+  /// Generates CSV data for Leaves without ID or Status columns.
   /// If [isAdmin] is false, filters data to include only leave requests belonging to [user].
   static String generateLeaveCsv({
     required List<LeaveRequest> leaves,
@@ -48,22 +47,21 @@ class ReportGenerator {
         : leaves.where((l) => l.facultyName == user?.name).toList();
 
     final buffer = StringBuffer();
-    buffer.writeln('ID,Faculty Name,Reason / Title,Date Range,Status,Substitute Teacher');
+    buffer.writeln('Faculty Name,Reason / Title,Date Range,Substitute Teacher');
 
     for (final l in list) {
       final faculty = _escapeCsv(l.facultyName);
       final title = _escapeCsv(l.title);
       final dates = _escapeCsv(l.dateLabel);
-      final status = _escapeCsv(l.rawStatus);
       final sub = _escapeCsv(l.substituteName ?? 'None Assigned');
 
-      buffer.writeln('${l.id},$faculty,$title,$dates,$status,$sub');
+      buffer.writeln('$faculty,$title,$dates,$sub');
     }
 
     return buffer.toString();
   }
 
-  /// Generates CSV data for Activity Requests.
+  /// Generates CSV data for Activity Requests without ID or Status columns.
   /// If [isAdmin] is false, filters data to include only activities belonging to [user].
   static String generateActivityCsv({
     required List<ActivityRequest> activities,
@@ -75,16 +73,15 @@ class ReportGenerator {
         : activities.where((a) => a.facultyName == user?.name).toList();
 
     final buffer = StringBuffer();
-    buffer.writeln('ID,Faculty Name,Activity Title,Start At,End At,Status');
+    buffer.writeln('Faculty Name,Activity Title,Start At,End At');
 
     for (final a in list) {
       final faculty = _escapeCsv(a.facultyName);
       final title = _escapeCsv(a.title);
       final start = _escapeCsv(a.startAt);
       final end = _escapeCsv(a.endAt);
-      final status = _escapeCsv(a.rawStatus);
 
-      buffer.writeln('${a.id},$faculty,$title,$start,$end,$status');
+      buffer.writeln('$faculty,$title,$start,$end');
     }
 
     return buffer.toString();
