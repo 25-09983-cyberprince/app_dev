@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_saver.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../auth/models/app_user.dart';
 import '../../reports/data/report_generator.dart';
@@ -24,18 +25,22 @@ class _ActivityScreenState extends State<ActivityScreen> {
     final error = await controller.approveActivity(act);
     if (!context.mounted) return;
     context.read<ScheduleController>().load(silent: true);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error ?? 'Activity approved and added to schedule.')),
-    );
+    if (error != null) {
+      AppToast.error(context, error);
+    } else {
+      AppToast.success(context, 'Activity approved and added to schedule.');
+    }
   }
 
   Future<void> _reject(BuildContext context, ActivityRequest act) async {
     final controller = context.read<ActivityController>();
     final error = await controller.rejectActivity(act);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error ?? 'Activity rejected.')),
-    );
+    if (error != null) {
+      AppToast.error(context, error);
+    } else {
+      AppToast.warning(context, 'Activity request rejected.');
+    }
   }
 
   void _exportActivities(BuildContext context) {
@@ -53,9 +58,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
         : 'Faculty_Activities_${user?.name.replaceAll(" ", "_")}_$dateStr.csv';
 
     downloadCsvFile(csv, filename);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Activities report exported as "$filename"')),
-    );
+    AppToast.success(context, 'Activities report exported as "$filename"');
   }
 
   void _createActivity(BuildContext context) {
@@ -99,9 +102,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
               final error = await context.read<ActivityController>().createActivity(title, start, end);
               if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(error ?? 'Activity request submitted successfully.')),
-              );
+              if (error != null) {
+                AppToast.error(context, error);
+              } else {
+                AppToast.success(context, 'Activity request submitted successfully.');
+              }
             },
             child: const Text('Submit'),
           ),

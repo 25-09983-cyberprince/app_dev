@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../controllers/activity_controller.dart';
 import '../models/activity_request.dart';
 
@@ -33,9 +34,11 @@ class ActivityCard extends StatelessWidget {
               Navigator.pop(ctx);
               final error = await context.read<ActivityController>().deleteActivity(activity.id);
               if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(error ?? 'Activity deleted successfully.')),
-              );
+              if (error != null) {
+                AppToast.error(context, error);
+              } else {
+                AppToast.success(context, 'Activity deleted successfully!');
+              }
             },
             child: const Text('Delete', style: TextStyle(color: Colors.white)),
           ),

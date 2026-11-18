@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_saver.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../activities/controllers/activity_controller.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../auth/models/app_user.dart';
@@ -26,7 +27,10 @@ class ReportsScreen extends StatelessWidget {
     // 2. Copy content to clipboard
     Clipboard.setData(ClipboardData(text: content));
 
-    // 3. Show confirmation dialog with preview
+    // 3. Show Toast
+    AppToast.success(context, 'Report ready! Downloaded as "$filename" and copied to clipboard.');
+
+    // 4. Show confirmation dialog with preview
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -101,9 +105,7 @@ class ReportsScreen extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: () {
               Clipboard.setData(ClipboardData(text: content));
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Copied to clipboard!')),
-              );
+              AppToast.info(context, 'Report data copied to clipboard!');
             },
             icon: const Icon(Icons.copy_rounded, size: 16),
             label: const Text('Copy Data'),
@@ -112,6 +114,7 @@ class ReportsScreen extends StatelessWidget {
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: AppColors.blue),
             onPressed: () {
               downloadCsvFile(content, filename);
+              AppToast.success(context, 'Report downloaded as "$filename"');
             },
             icon: const Icon(Icons.download_rounded, size: 16),
             label: const Text('Download CSV'),

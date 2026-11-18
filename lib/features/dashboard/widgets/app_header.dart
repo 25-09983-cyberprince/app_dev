@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/constants/app_strings.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../reports/screens/reports_screen.dart';
 import '../models/notification_item.dart';
 
@@ -42,6 +43,9 @@ class _AppHeaderState extends State<AppHeader> {
       final api = context.read<ApiClient>();
       await api.post('/notifications/$id/read');
       await _fetchNotifications();
+      if (mounted) {
+        AppToast.info(context, 'Notification marked as read.');
+      }
     } catch (_) {}
   }
 
