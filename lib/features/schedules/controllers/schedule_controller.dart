@@ -36,21 +36,29 @@ class ScheduleController extends ChangeNotifier {
       _all.any((other) => other.id != s.id && s.overlaps(other));
 
   Future<void> load() async {
-    if (_all.isEmpty) {
+    final isFirst = _all.isEmpty;
+    if (isFirst) {
       _isLoading = true;
       _error = null;
       notifyListeners();
     }
     try {
-      _all = await _repository.fetchSchedules();
+      final fetched = await _repository.fetchSchedules();
       _error = null;
+      if (isFirst || !listEquals(_all, fetched)) {
+        _all = fetched;
+        notifyListeners();
+      }
     } on ApiException catch (e) {
-      if (_all.isEmpty) _error = e.message;
+      if (isFirst) _error = e.message;
     } catch (_) {
-      if (_all.isEmpty) _error = 'Could not load schedules.';
+      if (isFirst) _error = 'Could not load schedules.';
+    } finally {
+      if (isFirst) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
-    _isLoading = false;
-    notifyListeners();
   }
 
   Future<String?> createSchedule({

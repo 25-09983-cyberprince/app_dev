@@ -9,6 +9,17 @@ class FacultyOption {
 
   factory FacultyOption.fromJson(Map<String, dynamic> json) =>
       FacultyOption(id: json['id'].toString(), name: json['name'] as String);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FacultyOption &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name;
+
+  @override
+  int get hashCode => Object.hash(id, name);
 }
 
 class LeaveRequest {
@@ -54,4 +65,20 @@ class LeaveRequest {
       substituteName: json['substitute_name'] as String?,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LeaveRequest &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          facultyName == other.facultyName &&
+          title == other.title &&
+          dateLabel == other.dateLabel &&
+          rawStatus == other.rawStatus &&
+          substituteName == other.substituteName;
+
+  @override
+  int get hashCode =>
+      Object.hash(id, facultyName, title, dateLabel, rawStatus, substituteName);
 }

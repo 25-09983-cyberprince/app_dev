@@ -27,4 +27,19 @@ class ActivityRequest {
         endAt: json['end_at'] as String? ?? '',
         rawStatus: json['status'] as String? ?? 'Pending',
       );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ActivityRequest &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          facultyName == other.facultyName &&
+          title == other.title &&
+          startAt == other.startAt &&
+          endAt == other.endAt &&
+          rawStatus == other.rawStatus;
+
+  @override
+  int get hashCode => Object.hash(id, facultyName, title, startAt, endAt, rawStatus);
 }

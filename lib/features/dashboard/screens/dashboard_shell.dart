@@ -41,12 +41,14 @@ class DashboardShell extends StatefulWidget {
 class _DashboardShellState extends State<DashboardShell> {
   int _index = 0;
   final _search = TextEditingController();
+  final _searchFocusNode = FocusNode();
   Timer? _realtimeSyncTimer;
 
   @override
   void dispose() {
     _realtimeSyncTimer?.cancel();
     _search.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -57,9 +59,11 @@ class _DashboardShellState extends State<DashboardShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _reload();
-        // Real-time automatic background synchronization every 4 seconds
-        _realtimeSyncTimer = Timer.periodic(const Duration(seconds: 4), (_) {
-          if (mounted) _reload();
+        // Smart background sync: auto-sync every 12s, but pause while typing
+        _realtimeSyncTimer = Timer.periodic(const Duration(seconds: 12), (_) {
+          if (mounted && !_searchFocusNode.hasFocus) {
+            _reload();
+          }
         });
       }
     });
@@ -97,12 +101,16 @@ class _DashboardShellState extends State<DashboardShell> {
     final schedules = context.watch<ScheduleController>();
     final leaves = context.watch<LeaveController>();
     final activities = context.watch<ActivityController>();
-    final isLoading = schedules.isLoading || leaves.isLoading || activities.isLoading;
-    final error = schedules.error ?? leaves.error ?? activities.error;
+    final isInitialLoading = (schedules.all.isEmpty && schedules.isLoading) ||
+        (leaves.leaves.isEmpty && leaves.isLoading) ||
+        (activities.activities.isEmpty && activities.isLoading);
+    final hasError = (schedules.all.isEmpty ? schedules.error : null) ??
+        (leaves.leaves.isEmpty ? leaves.error : null) ??
+        (activities.activities.isEmpty ? activities.error : null);
 
     final items = _items(isAdmin);
     final index = _index.clamp(0, items.length - 1);
-    final blocked = items[index].needsData && (isLoading || error != null);
+    final blocked = items[index].needsData && (isInitialLoading || hasError != null);
 
     final content = Padding(
       padding: const EdgeInsets.all(16),
@@ -114,6 +122,7 @@ class _DashboardShellState extends State<DashboardShell> {
           if (items[index].showSearch) ...[
             TextField(
               controller: _search,
+              focusNode: _searchFocusNode,
               onChanged: (v) => context.read<ScheduleController>().setQuery(v),
               style: const TextStyle(color: Colors.black87),
               decoration: InputDecoration(
@@ -132,9 +141,9 @@ class _DashboardShellState extends State<DashboardShell> {
           ],
           Expanded(
             child: blocked
-                ? (isLoading
+                ? (isInitialLoading
                     ? const Center(child: CircularProgressIndicator(color: AppColors.gold))
-                    : ErrorView(message: error!, onRetry: _reload))
+                    : ErrorView(message: hasError!, onRetry: _reload))
                 : IndexedStack(
                     index: index,
                     children: [for (final item in items) item.screen],

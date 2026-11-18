@@ -21,22 +21,31 @@ class LeaveController extends ChangeNotifier {
   int get substitutesAssigned => _leaves.where((l) => l.hasSubstitute).length;
 
   Future<void> load() async {
-    if (_leaves.isEmpty) {
+    final isFirst = _leaves.isEmpty;
+    if (isFirst) {
       _isLoading = true;
       _error = null;
       notifyListeners();
     }
     try {
-      _leaves = await _repository.fetchLeaves();
-      _faculty = await _repository.fetchFaculty();
+      final fetchedLeaves = await _repository.fetchLeaves();
+      final fetchedFaculty = await _repository.fetchFaculty();
       _error = null;
+      if (isFirst || !listEquals(_leaves, fetchedLeaves) || !listEquals(_faculty, fetchedFaculty)) {
+        _leaves = fetchedLeaves;
+        _faculty = fetchedFaculty;
+        notifyListeners();
+      }
     } on ApiException catch (e) {
-      if (_leaves.isEmpty) _error = e.message;
+      if (isFirst) _error = e.message;
     } catch (_) {
-      if (_leaves.isEmpty) _error = 'Could not load leave requests.';
+      if (isFirst) _error = 'Could not load leave requests.';
+    } finally {
+      if (isFirst) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
-    _isLoading = false;
-    notifyListeners();
   }
 
   /// Returns null on success, or an error message to show the user.

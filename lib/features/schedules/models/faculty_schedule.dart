@@ -55,4 +55,21 @@ class FacultySchedule {
         facultyName == other.facultyName || isAllFaculty || other.isAllFaculty;
     return sameFaculty && rangesOverlap(start, end, other.start, other.end);
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FacultySchedule &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          title == other.title &&
+          type == other.type &&
+          facultyName == other.facultyName &&
+          start == other.start &&
+          end == other.end &&
+          allDay == other.allDay &&
+          status == other.status;
+
+  @override
+  int get hashCode => Object.hash(id, title, type, facultyName, start, end, allDay, status);
 }

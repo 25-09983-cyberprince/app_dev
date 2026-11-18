@@ -15,6 +15,20 @@ const app = express();
 app.use(cors()); // TODO (production): restrict to your app's origin
 app.use(express.json());
 
+// Lazy database schema check for serverless environments (e.g., Vercel)
+let schemaInitialized = false;
+app.use(async (req, res, next) => {
+  if (!schemaInitialized) {
+    try {
+      await ensureSchema();
+      schemaInitialized = true;
+    } catch (err) {
+      console.error('Lazy schema init error:', err.message);
+    }
+  }
+  next();
+});
+
 // ---------- middleware ----------
 function auth(req, res, next) {
   const header = req.headers.authorization || '';
@@ -455,18 +469,22 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Server error. Please try again.' });
 });
 
-const port = process.env.PORT || 3000;
+// Export express app for serverless platforms (e.g., Vercel)
+module.exports = app;
 
-async function start() {
-  try {
-    await ensureSchema(); // creates the tables on first run (idempotent)
-    console.log('Connected to Neon. Database schema is ready.');
-  } catch (e) {
-    console.error('Could not prepare the database. Check DATABASE_URL in backend/.env');
-    console.error(e.message);
-    process.exit(1);
+// If run directly via Node (e.g. `npm start`), start HTTP server locally
+if (require.main === module) {
+  const port = process.env.PORT || 3000;
+  async function start() {
+    try {
+      await ensureSchema();
+      console.log('Connected to Neon. Database schema is ready.');
+    } catch (e) {
+      console.error('Could not prepare the database. Check DATABASE_URL in backend/.env');
+      console.error(e.message);
+      process.exit(1);
+    }
+    app.listen(port, () => console.log(`API listening on http://localhost:${port}`));
   }
-  app.listen(port, () => console.log(`API listening on http://localhost:${port}`));
+  start();
 }
-
-start();

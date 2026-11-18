@@ -18,21 +18,29 @@ class ActivityController extends ChangeNotifier {
   String? get error => _error;
 
   Future<void> load() async {
-    if (_activities.isEmpty) {
+    final isFirst = _activities.isEmpty;
+    if (isFirst) {
       _isLoading = true;
       _error = null;
       notifyListeners();
     }
     try {
-      _activities = await _repository.fetchActivities();
+      final fetched = await _repository.fetchActivities();
       _error = null;
+      if (isFirst || !listEquals(_activities, fetched)) {
+        _activities = fetched;
+        notifyListeners();
+      }
     } on ApiException catch (e) {
-      if (_activities.isEmpty) _error = e.message;
+      if (isFirst) _error = e.message;
     } catch (_) {
-      if (_activities.isEmpty) _error = 'Could not load activities.';
+      if (isFirst) _error = 'Could not load activities.';
+    } finally {
+      if (isFirst) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
-    _isLoading = false;
-    notifyListeners();
   }
 
   Future<String?> createActivity(String title, String startAt, String endAt) async {
