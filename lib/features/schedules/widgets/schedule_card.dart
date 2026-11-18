@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/time_utils.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../auth/models/app_user.dart';
 import '../controllers/schedule_controller.dart';
@@ -136,9 +137,11 @@ class ScheduleCard extends StatelessWidget {
                       status: status,
                     );
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(error ?? 'Schedule updated successfully.')),
-                );
+                if (error != null) {
+                  AppToast.error(context, error);
+                } else {
+                  AppToast.success(context, 'Schedule updated successfully!');
+                }
               },
               child: const Text('Save'),
             ),
@@ -162,9 +165,11 @@ class ScheduleCard extends StatelessWidget {
               Navigator.pop(ctx);
               final error = await context.read<ScheduleController>().deleteSchedule(schedule.id);
               if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(error ?? 'Schedule deleted successfully.')),
-              );
+              if (error != null) {
+                AppToast.error(context, error);
+              } else {
+                AppToast.success(context, 'Schedule deleted successfully!');
+              }
             },
             child: const Text('Delete', style: TextStyle(color: Colors.white)),
           ),

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_strings.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/glass_panel.dart';
 import '../controllers/auth_controller.dart';
 
@@ -29,10 +30,12 @@ class _LoginScreenState extends State<LoginScreen> {
     final auth = context.read<AuthController>();
     if (auth.isBusy) return;
     final ok = await auth.signIn(_username.text, _password.text);
-    if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(auth.error ?? 'Sign-in failed.')),
-      );
+    if (!mounted) return;
+    if (ok) {
+      final name = auth.user?.name ?? 'Faculty';
+      AppToast.success(context, 'Welcome back, $name!');
+    } else {
+      AppToast.error(context, auth.error ?? 'Sign-in failed. Check credentials.');
     }
   }
 

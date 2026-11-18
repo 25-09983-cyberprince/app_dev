@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_saver.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../auth/models/app_user.dart';
 import '../../reports/data/report_generator.dart';
@@ -37,9 +38,11 @@ class _LeaveScreenState extends State<LeaveScreen> {
 
     final error = await controller.assignSubstitute(leave, picked);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error ?? '${picked.name} will cover for ${leave.facultyName}.')),
-    );
+    if (error != null) {
+      AppToast.error(context, error);
+    } else {
+      AppToast.success(context, '${picked.name} will cover for ${leave.facultyName}.');
+    }
   }
 
   Future<void> _approve(BuildContext context, LeaveRequest leave) async {
@@ -47,18 +50,22 @@ class _LeaveScreenState extends State<LeaveScreen> {
     final error = await controller.approveLeave(leave);
     if (!context.mounted) return;
     context.read<ScheduleController>().load(silent: true);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error ?? 'Leave application approved and added to schedule.')),
-    );
+    if (error != null) {
+      AppToast.error(context, error);
+    } else {
+      AppToast.success(context, 'Leave application approved and added to schedule.');
+    }
   }
 
   Future<void> _reject(BuildContext context, LeaveRequest leave) async {
     final controller = context.read<LeaveController>();
     final error = await controller.rejectLeave(leave);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error ?? 'Leave application rejected.')),
-    );
+    if (error != null) {
+      AppToast.error(context, error);
+    } else {
+      AppToast.warning(context, 'Leave application rejected.');
+    }
   }
 
   void _exportLeaves(BuildContext context) {
@@ -76,9 +83,7 @@ class _LeaveScreenState extends State<LeaveScreen> {
         : 'Faculty_Leaves_${user?.name.replaceAll(" ", "_")}_$dateStr.csv';
 
     downloadCsvFile(csv, filename);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Leave tracker report exported as "$filename"')),
-    );
+    AppToast.success(context, 'Leave tracker report exported as "$filename"');
   }
 
   void _applyLeave(BuildContext context) {
@@ -121,9 +126,11 @@ class _LeaveScreenState extends State<LeaveScreen> {
 
               final error = await context.read<LeaveController>().applyLeave(title, start, end);
               if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(error ?? 'Leave application submitted successfully.')),
-              );
+              if (error != null) {
+                AppToast.error(context, error);
+              } else {
+                AppToast.success(context, 'Leave application submitted successfully.');
+              }
             },
             child: const Text('Submit'),
           ),

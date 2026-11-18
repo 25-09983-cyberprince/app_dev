@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_saver.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../auth/models/app_user.dart';
 import '../../reports/data/report_generator.dart';
@@ -34,9 +35,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         : 'Faculty_Schedule_${user?.name.replaceAll(" ", "_")}_$dateStr.csv';
 
     downloadCsvFile(csv, filename);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Schedules report exported as "$filename"')),
-    );
+    AppToast.success(context, 'Schedules report exported as "$filename"');
   }
 
   @override

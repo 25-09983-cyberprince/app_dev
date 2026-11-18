@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_saver.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/metric_tile.dart';
 import '../../activities/controllers/activity_controller.dart';
 import '../../auth/controllers/auth_controller.dart';
@@ -33,8 +34,6 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
   void _exportMasterReport(BuildContext context) {
     final user = context.read<AuthController>().user;
     final schedules = context.read<ScheduleController>().all;
-    final leaves = context.read<LeaveController>().leaves;
-    final activities = context.read<ActivityController>().activities;
 
     final csv = ReportGenerator.generateScheduleCsv(
       schedules: schedules,
@@ -45,9 +44,7 @@ class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
     final filename = 'Master_Schedules_Report_$dateStr.csv';
 
     downloadCsvFile(csv, filename);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Master report exported as "$filename"')),
-    );
+    AppToast.success(context, 'Master schedule report exported as "$filename"');
   }
 
   @override
@@ -367,9 +364,11 @@ class _CreateScheduleDialogState extends State<CreateScheduleDialog> {
                   status: _status,
                 );
             if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(error ?? 'Schedule created and assigned successfully.')),
-            );
+            if (error != null) {
+              AppToast.error(context, error);
+            } else {
+              AppToast.success(context, 'Schedule created and assigned successfully!');
+            }
           },
           child: const Text('Create Schedule'),
         ),

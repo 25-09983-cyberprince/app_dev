@@ -1,11 +1,11 @@
 {
-    "name": "appdev_project",
-    "short_name": "appdev_project",
+    "name": "CanSched - Canossa College Faculty Sync",
+    "short_name": "CanSched",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0A192F",
+    "theme_color": "#0A192F",
+    "description": "Canossa College Faculty Sync Calendar.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

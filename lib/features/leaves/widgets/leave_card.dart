@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../controllers/leave_controller.dart';
 import '../models/leave_request.dart';
 
@@ -35,9 +36,11 @@ class LeaveCard extends StatelessWidget {
               Navigator.pop(ctx);
               final error = await context.read<LeaveController>().deleteLeave(leave.id);
               if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(error ?? 'Leave request deleted successfully.')),
-              );
+              if (error != null) {
+                AppToast.error(context, error);
+              } else {
+                AppToast.success(context, 'Leave request deleted successfully!');
+              }
             },
             child: const Text('Delete', style: TextStyle(color: Colors.white)),
           ),
