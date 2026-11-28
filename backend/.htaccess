@@ -1,0 +1,5 @@
+PassengerEnabled On
+PassengerAppRoot /home/canossa1/api.cansched.canossacollegespc.com.ph
+PassengerAppType node
+PassengerStartupFile app.js
+PassengerNodejs /opt/alt/nodejs18/root/usr/bin/node
