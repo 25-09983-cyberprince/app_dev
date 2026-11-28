@@ -13,6 +13,7 @@ import '../../activities/screens/activity_screen.dart';
 import '../../assistant/screens/assistant_screen.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../auth/models/app_user.dart';
+import '../../faculty/screens/faculty_screen.dart';
 import '../../leaves/controllers/leave_controller.dart';
 import '../../leaves/screens/leave_screen.dart';
 import '../../reports/screens/reports_screen.dart';
@@ -133,6 +134,8 @@ class _DashboardShellState extends State<DashboardShell> {
         if (isAdmin)
           const _NavItem('Admin Box', Icons.dashboard_rounded, AdminOverviewScreen(),
               showSearch: true),
+        if (isAdmin)
+          const _NavItem('Faculty', Icons.people_rounded, FacultyScreen()),
         const _NavItem('Schedules', Icons.calendar_month_rounded, ScheduleScreen(),
             showSearch: true),
         const _NavItem('Leaves', Icons.person_off_rounded, LeaveScreen()),
